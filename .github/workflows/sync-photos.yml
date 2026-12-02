@@ -1,14 +1,36 @@
 name: Sync photography
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: write
 
 jobs:
   sync:
+    if: ${{ !contains(github.event.head_commit.message, '[skip photos]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: echo ready
+
+      - name: Download the photographs
+        run: |
+          set -euo pipefail
+          mkdir -p public/images
+          curl -fsSL --retry 3 -o public/images/hero.jpg "https://www.codebuff.com/api/v1/generate-image/ba00bc7c-b278-4f44-ba9f-a6da735ffe91.jpg"
+          curl -fsSL --retry 3 -o public/images/room.jpg "https://www.codebuff.com/api/v1/generate-image/da9a0ec3-3c98-41fe-adb9-fa1dc3a28759.jpg"
+          test -s public/images/hero.jpg
+          test -s public/images/room.jpg
+
+      - name: Commit them
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/images
+          if git diff --cached --quiet; then
+            echo "Photographs already in the repo"
+          else
+            git commit -m "Add site photography [skip photos]"
+            git push
+          fi
